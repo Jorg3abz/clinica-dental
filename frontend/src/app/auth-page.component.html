@@ -1,0 +1,222 @@
+<main class="portal" *ngIf="auth.user() as signedIn">
+  <header class="portal-head">
+    <div>
+      <a class="back-link" routerLink="/">← Inicio</a>
+      <span class="eyebrow">{{ signedIn.role === 'ADMINISTRADOR' ? 'ADMINISTRACIÓN' : 'PORTAL DEL PACIENTE' }}</span>
+      <h1>Hola, {{ signedIn.firstName }}.</h1>
+      <p>{{ signedIn.role === 'ADMINISTRADOR' ? 'Agenda y operaciones de la clínica.' : 'Tu atención dental, organizada en un solo lugar.' }}</p>
+    </div>
+    <button class="button button-dark" type="button" (click)="logout()">Cerrar sesión</button>
+  </header>
+
+  <p class="notice" [class.notice-error]="isError()" role="status" *ngIf="notice()">{{ notice() }}</p>
+
+  <ng-container *ngIf="signedIn.role === 'PACIENTE'; else adminPanel">
+    <div class="patient-layout">
+      <nav class="patient-nav" aria-label="Navegación de paciente">
+        <a href="#booking">Agendar una cita</a>
+        <a href="#my-appointments">Mis citas</a>
+        <a href="#clinical-history">Historial clínico</a>
+        <a href="#my-profile">Mis datos</a>
+      </nav>
+      <div class="patient-content">
+        <section class="portal-card" id="booking">
+          <div class="portal-card-head"><div><span class="eyebrow">AGENDA</span><h2>Reserva una cita</h2></div></div>
+          <form [formGroup]="bookingForm" (ngSubmit)="book()" class="portal-form booking-form" novalidate>
+            <label>Servicio
+              <select formControlName="serviceId" [attr.aria-invalid]="!!controlError(bookingForm, 'serviceId')">
+                <option value="">Selecciona un servicio</option>
+                <option *ngFor="let item of services()" [value]="item.id">{{ item.name }} · {{ item.approximatePrice | currency:clinicCurrency():'symbol':'1.2-2' }}</option>
+              </select>
+              <small class="field-error" *ngIf="controlError(bookingForm, 'serviceId') as error">{{ error }}</small>
+            </label>
+            <label>Odontólogo
+              <select formControlName="dentistId" (change)="onDentistChange()" [attr.aria-invalid]="!!controlError(bookingForm, 'dentistId')">
+                <option value="">Selecciona un profesional</option>
+                <option *ngFor="let item of dentists()" [value]="item.id">{{ item.fullName }} · {{ item.specialty }}</option>
+              </select>
+              <small class="field-error" *ngIf="controlError(bookingForm, 'dentistId') as error">{{ error }}</small>
+            </label>
+            <label>Fecha
+              <input type="date" formControlName="date" [disabled]="!bookingForm.controls.dentistId.value" (change)="loadAvailableSlots()" [attr.aria-invalid]="!!controlError(bookingForm, 'date')">
+              <small class="field-error" *ngIf="controlError(bookingForm, 'date') as error">{{ error }}</small>
+            </label>
+            <label>Horario disponible
+              <select formControlName="slot" [disabled]="availabilityState() !== 'ready' || availableSlots().length === 0" [attr.aria-invalid]="!!controlError(bookingForm, 'slot')">
+                <option value="">{{ availabilityState() === 'loading' ? 'Buscando horarios…' : 'Selecciona una hora' }}</option>
+                <option *ngFor="let slot of availableSlots()" [value]="slot">{{ slot }}</option>
+              </select>
+              <small class="field-error" *ngIf="controlError(bookingForm, 'slot') as error">{{ error }}</small>
+            </label>
+            <p class="availability-message" role="status" *ngIf="availabilityState() === 'ready' && availableSlots().length === 0">
+              No hay horarios libres para esta fecha. Prueba otro día o selecciona otro odontólogo.
+            </p>
+            <p class="availability-message error-text" role="alert" *ngIf="availabilityState() === 'error'">No pudimos consultar la agenda. Intenta de nuevo.</p>
+            <button class="button button-dark" type="submit" [disabled]="busy()">{{ busy() ? 'Enviando…' : 'Solicitar cita' }}</button>
+          </form>
+        </section>
+
+        <section class="portal-card" id="my-appointments">
+          <div class="portal-card-head"><div><span class="eyebrow">AGENDA PERSONAL</span><h2>Mis citas</h2></div></div>
+          <div class="portal-list" *ngFor="let item of appointments()">
+            <div><b>{{ item.serviceName }}</b><small>{{ formatAppointmentDateTime(item.startsAt) }} · {{ item.dentistName }}</small></div>
+            <span class="status-pill" [class.status-muted]="item.status==='CANCELADA'">{{ item.status }}</span>
+            <ng-container *ngIf="item.status==='PENDIENTE'||item.status==='CONFIRMADA'">
+              <input #patientNewTime type="datetime-local" class="reschedule-input" aria-label="Nuevo horario de cita">
+              <button class="text-action" type="button" (click)="reschedule(item.id,patientNewTime.value)">Reprogramar</button>
+              <button class="text-action" type="button" (click)="cancel(item.id)">Cancelar</button>
+            </ng-container>
+          </div>
+          <p class="empty-state" *ngIf="appointments().length===0">Todavía no tienes citas. Puedes elegir una fecha en el formulario de agenda.</p>
+        </section>
+
+        <section class="portal-card" id="clinical-history">
+          <div class="portal-card-head"><div><span class="eyebrow">ATENCIONES</span><h2>Historial clínico</h2></div></div>
+          <div class="portal-list" *ngFor="let record of history()">
+            <div><b>{{ record.service }} · {{ record.startsAt | date:'mediumDate' }}</b><small>{{ record.diagnosis }} · {{ record.treatment }}</small></div>
+            <button class="text-action" type="button" (click)="downloadPrescription(record.id)">Descargar receta PDF</button>
+          </div>
+          <p class="empty-state" *ngIf="history().length===0">El historial estará disponible después de tu primera atención.</p>
+        </section>
+
+        <section class="portal-card" id="my-profile">
+          <div class="portal-card-head"><div><span class="eyebrow">CUENTA</span><h2>Mis datos</h2></div></div>
+          <form [formGroup]="profileForm" (ngSubmit)="saveProfile()" class="portal-form" novalidate>
+            <label>Nombre<input formControlName="firstName" [attr.aria-invalid]="!!controlError(profileForm, 'firstName')"><small class="field-error" *ngIf="controlError(profileForm, 'firstName') as error">{{ error }}</small></label>
+            <label>Apellido<input formControlName="lastName" [attr.aria-invalid]="!!controlError(profileForm, 'lastName')"><small class="field-error" *ngIf="controlError(profileForm, 'lastName') as error">{{ error }}</small></label>
+            <label>Teléfono<input formControlName="phone" type="tel" autocomplete="tel" [attr.aria-invalid]="!!controlError(profileForm, 'phone')"><small class="field-error" *ngIf="controlError(profileForm, 'phone') as error">{{ error }}</small></label>
+            <button class="button button-dark" type="submit">Guardar cambios</button>
+          </form>
+        </section>
+      </div>
+    </div>
+  </ng-container>
+
+  <ng-template #adminPanel>
+    <nav class="admin-nav" aria-label="Secciones de administración">
+      <button type="button" [class.active]="adminSection()==='overview'" (click)="adminSection.set('overview')">Resumen</button>
+      <button type="button" [class.active]="adminSection()==='appointments'" (click)="adminSection.set('appointments')">Citas</button>
+      <button type="button" [class.active]="adminSection()==='catalog'" (click)="adminSection.set('catalog')">Servicios</button>
+      <button type="button" [class.active]="adminSection()==='team'" (click)="adminSection.set('team')">Odontólogos</button>
+      <button type="button" [class.active]="adminSection()==='availability'" (click)="adminSection.set('availability')">Horarios y bloqueos</button>
+      <button type="button" [class.active]="adminSection()==='users'" (click)="adminSection.set('users')">Pacientes</button>
+      <button type="button" [class.active]="adminSection()==='reports'" (click)="adminSection.set('reports')">Reportes</button>
+    </nav>
+
+    <section class="metric-grid" *ngIf="adminSection()==='overview'">
+      <article class="metric-card"><span>Citas registradas</span><b>{{ appointments().length }}</b></article>
+      <article class="metric-card"><span>Pendientes</span><b>{{ pendingAppointments() }}</b></article>
+      <article class="metric-card"><span>Completadas</span><b>{{ completedAppointments() }}</b></article>
+      <article class="metric-card"><span>Pacientes activos</span><b>{{ activePatients() }}</b></article>
+    </section>
+
+    <div class="admin-grid">
+      <section class="portal-card" *ngIf="adminSection()==='overview'||adminSection()==='appointments'">
+        <div class="portal-card-head"><div><span class="eyebrow">AGENDA</span><h2>Citas de pacientes</h2></div></div>
+        <div class="portal-list" *ngFor="let item of appointments()">
+          <div><b>{{ item.patientName }} · {{ item.serviceName }}</b><small>{{ formatAppointmentDateTime(item.startsAt) }} · {{ item.dentistName }}</small></div>
+          <span class="status-pill">{{ item.status }}</span>
+          <button class="text-action" type="button" *ngIf="item.status==='PENDIENTE'" (click)="setStatus(item.id,'CONFIRMADA')">Confirmar</button>
+          <ng-container *ngIf="item.status==='PENDIENTE'||item.status==='CONFIRMADA'"><input #adminNewTime type="datetime-local" class="reschedule-input" aria-label="Nuevo horario de cita"><button class="text-action" type="button" (click)="reschedule(item.id,adminNewTime.value,true)">Reprogramar</button></ng-container>
+          <button class="text-action" type="button" *ngIf="item.status==='CONFIRMADA'" (click)="setStatus(item.id,'CANCELADA')">Cancelar</button>
+          <button class="text-action" type="button" *ngIf="item.status==='CONFIRMADA'" (click)="startRecord(item.id)">Registrar atención</button>
+        </div>
+        <p class="empty-state" *ngIf="appointments().length===0">No hay citas registradas.</p>
+      </section>
+
+      <section class="portal-card" *ngIf="recordingId() && adminSection()==='appointments'">
+        <div class="portal-card-head"><div><span class="eyebrow">HISTORIAL CLÍNICO</span><h2>Registrar atención</h2></div></div>
+        <form [formGroup]="recordForm" (ngSubmit)="saveRecord()" class="portal-form" novalidate>
+          <label>Diagnóstico<input formControlName="diagnosis"><small class="field-error" *ngIf="controlError(recordForm, 'diagnosis') as error">{{ error }}</small></label>
+          <label>Tratamiento<input formControlName="treatment"><small class="field-error" *ngIf="controlError(recordForm, 'treatment') as error">{{ error }}</small></label>
+          <label>Valor en soles<input type="number" min="0" step="0.01" formControlName="amount" [attr.aria-invalid]="!!controlError(recordForm, 'amount')"><small class="field-error" *ngIf="controlError(recordForm, 'amount') as error">{{ error }}</small></label>
+          <label>Observaciones<textarea formControlName="observations"></textarea></label>
+          <label>Fórmula o receta<textarea formControlName="prescription"></textarea></label>
+          <button class="button button-dark" type="submit">Guardar atención</button>
+        </form>
+      </section>
+
+      <section class="portal-card" *ngIf="adminSection()==='catalog'">
+        <div class="portal-card-head"><div><span class="eyebrow">CATÁLOGO DE SERVICIOS</span><h2>{{ editingServiceId() ? 'Editar servicio' : 'Agregar servicio' }}</h2></div></div>
+        <form [formGroup]="serviceForm" (ngSubmit)="saveService()" class="portal-form" novalidate>
+          <label>Nombre<input formControlName="name"><small class="field-error" *ngIf="controlError(serviceForm, 'name') as error">{{ error }}</small></label>
+          <label>Precio aproximado (S/)<input type="number" min="0" step="0.01" formControlName="approximatePrice"><small class="field-error" *ngIf="controlError(serviceForm, 'approximatePrice') as error">{{ error }}</small></label>
+          <label class="wide-field">Descripción<textarea formControlName="description"></textarea><small class="field-error" *ngIf="controlError(serviceForm, 'description') as error">{{ error }}</small></label>
+          <button class="button button-dark" type="submit">{{ editingServiceId() ? 'Guardar cambios' : 'Agregar servicio' }}</button>
+        </form>
+        <div class="portal-list" *ngFor="let item of adminServices()"><div><b>{{ item.name }}</b><small>{{ item.approximatePrice | currency:clinicCurrency():'symbol':'1.2-2' }} · {{ item.description }}</small></div><button class="text-action" type="button" (click)="editService(item)">Editar</button><button class="text-action" type="button" (click)="removeService(item.id)">Archivar</button></div>
+      </section>
+
+      <section class="portal-card" *ngIf="adminSection()==='team'||adminSection()==='availability'">
+        <div class="portal-card-head"><div><span class="eyebrow">EQUIPO CLÍNICO</span><h2>{{ editingDentistId() ? 'Editar odontólogo' : 'Agregar odontólogo' }}</h2></div></div>
+        <form [formGroup]="dentistForm" (ngSubmit)="saveDentist()" class="portal-form" novalidate>
+          <label>Nombre completo<input formControlName="fullName"><small class="field-error" *ngIf="controlError(dentistForm, 'fullName') as error">{{ error }}</small></label>
+          <label>Especialidad<input formControlName="specialty"><small class="field-error" *ngIf="controlError(dentistForm, 'specialty') as error">{{ error }}</small></label>
+          <label>Experiencia<input formControlName="experience"><small class="field-error" *ngIf="controlError(dentistForm, 'experience') as error">{{ error }}</small></label>
+          <label>Horario informativo<input formControlName="schedule"><small class="field-error" *ngIf="controlError(dentistForm, 'schedule') as error">{{ error }}</small></label>
+          <label>Días laborales<select formControlName="workingDays" multiple size="4"><option *ngFor="let day of weekDays" [value]="day.value">{{ day.label }}</option></select><small class="field-help">Usa Ctrl o Cmd para elegir varios días.</small><small class="field-error" *ngIf="controlError(dentistForm, 'workingDays') as error">{{ error }}</small></label>
+          <label>Desde<input type="time" formControlName="startTime"><small class="field-error" *ngIf="controlError(dentistForm, 'startTime') as error">{{ error }}</small></label>
+          <label>Hasta<input type="time" formControlName="endTime"><small class="field-error" *ngIf="controlError(dentistForm, 'endTime') as error">{{ error }}</small></label>
+          <button class="button button-dark" type="submit">{{ editingDentistId() ? 'Guardar cambios' : 'Agregar odontólogo' }}</button>
+        </form>
+          <div class="portal-list" *ngFor="let item of adminDentists()"><div><b>{{ item.fullName }}</b><small>{{ item.specialty }} · {{ dentistWorkingDays(item) }} · {{ formatClockTime(item.startTime) }}–{{ formatClockTime(item.endTime) }}</small></div><button class="text-action" type="button" (click)="editDentist(item)">Editar</button><button class="text-action" type="button" (click)="removeDentist(item.id)">Archivar</button></div>
+      </section>
+
+      <section class="portal-card" *ngIf="adminSection()==='availability'">
+        <div class="portal-card-head"><div><span class="eyebrow">EXCEPCIONES DE AGENDA</span><h2>Bloquear horarios</h2></div></div>
+        <form [formGroup]="blockForm" (ngSubmit)="createBlock()" class="portal-form" novalidate>
+          <label>Odontólogo<select formControlName="dentistId"><option value="">Selecciona un profesional</option><option *ngFor="let item of adminDentists()" [value]="item.id">{{ item.fullName }}</option></select><small class="field-error" *ngIf="controlError(blockForm, 'dentistId') as error">{{ error }}</small></label>
+          <label>Desde<input type="datetime-local" formControlName="startsAt"><small class="field-error" *ngIf="controlError(blockForm, 'startsAt') as error">{{ error }}</small></label>
+          <label>Hasta<input type="datetime-local" formControlName="endsAt"><small class="field-error" *ngIf="controlError(blockForm, 'endsAt') as error">{{ error }}</small></label>
+          <label class="wide-field">Motivo<input formControlName="reason" placeholder="Vacaciones, capacitación…"></label>
+          <button class="button button-dark" type="submit">Guardar bloqueo</button>
+        </form>
+        <div class="portal-list" *ngFor="let block of blocks()"><div><b>{{ block.dentistName }} · {{ block.reason || 'Bloqueo de agenda' }}</b><small>{{ block.startsAt | date:'medium' }} – {{ block.endsAt | date:'shortTime' }}</small></div><button class="text-action" type="button" (click)="deleteBlock(block.id)">Quitar bloqueo</button></div>
+        <p class="empty-state" *ngIf="blocks().length===0">No hay bloqueos de agenda.</p>
+      </section>
+
+      <section class="portal-card" *ngIf="adminSection()==='users'">
+        <div class="portal-card-head"><div><span class="eyebrow">CUENTAS</span><h2>Pacientes</h2></div></div>
+        <div class="portal-list" *ngFor="let person of users()"><div><b>{{ person.firstName }} {{ person.lastName }}</b><small>{{ person.email }}</small></div><span class="status-pill" [class.status-muted]="!person.active">{{ person.active ? 'ACTIVA' : 'INACTIVA' }}</span><button class="text-action" type="button" *ngIf="person.role==='PACIENTE'" (click)="toggleUser(person)">{{ person.active ? 'Desactivar' : 'Activar' }}</button></div>
+      </section>
+
+      <section class="portal-card" *ngIf="adminSection()==='reports'">
+        <div class="portal-card-head"><div><span class="eyebrow">RENDIMIENTO</span><h2>Reporte de citas e ingresos</h2></div></div>
+        <form [formGroup]="reportForm" (ngSubmit)="loadReport()" class="portal-form report-form" novalidate>
+          <label>Desde<input type="date" formControlName="from"><small class="field-error" *ngIf="controlError(reportForm, 'from') as error">{{ error }}</small></label>
+          <label>Hasta<input type="date" formControlName="to"><small class="field-error" *ngIf="controlError(reportForm, 'to') as error">{{ error }}</small></label>
+          <button class="button button-dark" type="submit">Consultar</button>
+        </form>
+        <p class="report-result" *ngIf="report() as data">Atendidas: <b>{{ data.completed }}</b> · Canceladas: <b>{{ data.cancelled }}</b> · Pendientes: <b>{{ data.pending }}</b> · Ingresos: <b>{{ data.income | currency:clinicCurrency():'symbol':'1.2-2' }}</b></p>
+      </section>
+    </div>
+  </ng-template>
+</main>
+
+<main class="auth-page" *ngIf="!auth.user()">
+  <a class="back-link" routerLink="/">← Volver al inicio</a>
+  <section class="auth-card">
+    <div class="auth-visual"><span class="eyebrow">CLÍNICA DENTAL · LIMA, PERÚ</span><h1>Tu sonrisa<br>siempre tiene<br><em>un lugar.</em></h1><p>Ingresa para gestionar tu atención dental.</p></div>
+    <div class="auth-form-wrap">
+      <span class="eyebrow">{{ mode() === 'login' ? 'INICIO DE SESIÓN' : mode() === 'register' ? 'CREAR CUENTA' : mode() === 'forgot' ? 'RECUPERAR ACCESO' : 'CAMBIAR CONTRASEÑA' }}</span>
+      <h2>{{ mode() === 'login' ? 'Hola de nuevo.' : mode() === 'register' ? 'Crear una cuenta.' : mode() === 'forgot' ? 'Recupera tu acceso.' : 'Nueva contraseña.' }}</h2>
+      <p class="auth-subtitle">{{ mode() === 'forgot' ? 'Te enviaremos un enlace a tu correo.' : 'Completa tus datos para continuar.' }}</p>
+      <form [formGroup]="form" (ngSubmit)="submit()" class="auth-form" novalidate>
+        <ng-container *ngIf="mode() === 'register'">
+          <label>Nombre<input formControlName="firstName" placeholder="Tu nombre" autocomplete="given-name" [attr.aria-invalid]="authFieldError('firstName') !== ''"><small class="field-error" *ngIf="authFieldError('firstName') as error">{{ error }}</small></label>
+          <label>Apellido<input formControlName="lastName" placeholder="Tu apellido" autocomplete="family-name" [attr.aria-invalid]="authFieldError('lastName') !== ''"><small class="field-error" *ngIf="authFieldError('lastName') as error">{{ error }}</small></label>
+        </ng-container>
+        <label *ngIf="mode() !== 'reset'">Correo electrónico<input formControlName="email" type="email" placeholder="tu@correo.com" autocomplete="email" [attr.aria-invalid]="authFieldError('email') !== ''"><small class="field-error" *ngIf="authFieldError('email') as error">{{ error }}</small></label>
+        <label *ngIf="mode() === 'login' || mode() === 'register'">Contraseña<input formControlName="password" type="password" placeholder="Mínimo 8 caracteres" [autocomplete]="mode() === 'login' ? 'current-password' : 'new-password'" [attr.aria-invalid]="authFieldError('password') !== ''"><small class="field-error" *ngIf="authFieldError('password') as error">{{ error }}</small></label>
+        <label *ngIf="mode() === 'reset'">Nueva contraseña<input formControlName="password" type="password" placeholder="Mínimo 8 caracteres" autocomplete="new-password" [attr.aria-invalid]="authFieldError('password') !== ''"><small class="field-error" *ngIf="authFieldError('password') as error">{{ error }}</small></label>
+        <label *ngIf="mode() === 'reset'">Confirmar contraseña<input formControlName="confirmPassword" type="password" placeholder="Repite la contraseña" autocomplete="new-password" [attr.aria-invalid]="authFieldError('confirmPassword') !== ''"><small class="field-error" *ngIf="authFieldError('confirmPassword') as error">{{ error }}</small></label>
+        <button class="button button-dark auth-submit" type="submit" [disabled]="busy()">{{ busy() ? 'Procesando…' : mode() === 'login' ? 'Iniciar sesión' : mode() === 'register' ? 'Crear mi cuenta' : mode() === 'forgot' ? 'Enviar enlace' : 'Guardar contraseña' }}</button>
+      </form>
+      <p class="notice" [class.notice-error]="isError()" role="status" *ngIf="notice()">{{ notice() }}</p>
+      <div class="auth-switch" *ngIf="mode() === 'login'">¿Primera vez aquí? <button type="button" (click)="setMode('register')">Crea tu cuenta</button></div>
+      <div class="auth-switch" *ngIf="mode() === 'register'">¿Ya tienes cuenta? <button type="button" (click)="setMode('login')">Inicia sesión</button></div>
+      <button class="forgot-link" type="button" *ngIf="mode() === 'login'" (click)="setMode('forgot')">Olvidé mi contraseña</button>
+      <button class="forgot-link" type="button" *ngIf="mode() === 'forgot'" (click)="setMode('login')">Volver al inicio de sesión</button>
+    </div>
+  </section>
+</main>

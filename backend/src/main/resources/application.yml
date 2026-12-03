@@ -1,0 +1,48 @@
+server:
+  port: ${SERVER_PORT:8080}
+spring:
+  config:
+    import: optional:file:../.env[.properties],optional:file:.env[.properties]
+  datasource:
+    url: jdbc:mysql://${DB_HOST:localhost}:${DB_PORT:3306}/${MYSQL_DATABASE:clinica_dental}?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC
+    username: ${MYSQL_USER:clinica}
+    password: ${MYSQL_PASSWORD:}
+  jpa:
+    hibernate:
+      ddl-auto: update
+    open-in-view: false
+    properties:
+      hibernate:
+        format_sql: true
+  mail:
+    host: ${MAIL_HOST:}
+    port: ${MAIL_PORT:1025}
+    username: ${MAIL_USERNAME:}
+    password: ${MAIL_PASSWORD:}
+    properties:
+      mail.smtp.auth: ${MAIL_AUTH:false}
+      mail.smtp.starttls.enable: ${MAIL_STARTTLS:false}
+app:
+  jwt:
+    secret: ${JWT_SECRET:}
+    expiration-ms: ${JWT_EXPIRATION_MS:86400000}
+  frontend-url: ${APP_BASE_URL:http://localhost:4200}
+  cors:
+    allowed-origins: ${CORS_ALLOWED_ORIGINS:http://localhost:4200}
+  time-zone: ${APP_TIME_ZONE:America/Lima}
+  reminders:
+    interval-ms: ${REMINDERS_INTERVAL_MS:3600000}
+  mail-from: ${MAIL_FROM:no-reply@clinica.example}
+  admin:
+    email: ${ADMIN_EMAIL:}
+    password: ${ADMIN_PASSWORD:}
+  clinic:
+    name: ${CLINIC_NAME:Clínica Dental Lima}
+    address: "${CLINIC_ADDRESS:Dirección por configurar, Lima, Perú}"
+    phone: ${CLINIC_PHONE:+51 1 000 0000}
+    email: ${CLINIC_EMAIL:contacto@clinica.example}
+    hours: ${CLINIC_HOURS:Lunes a viernes 8:00-18:00; sábados 9:00-13:00}
+    currency: ${CLINIC_CURRENCY:PEN}
+springdoc:
+  swagger-ui:
+    path: /swagger-ui.html

@@ -1,0 +1,24 @@
+{
+  "$schema": "./node_modules/@angular/cli/lib/config/schema.json",
+  "version": 1,
+  "newProjectRoot": "projects",
+  "projects": {
+    "clinica-dental-web": {
+      "projectType": "application",
+      "root": "",
+      "sourceRoot": "src",
+      "architect": {
+        "build": {
+          "builder": "@angular/build:application",
+          "options": { "outputPath": "dist/clinica-dental-web", "index": "src/index.html", "browser": "src/main.ts", "polyfills": ["zone.js"], "tsConfig": "tsconfig.app.json", "styles": ["src/styles.css"] },
+          "configurations": { "production": { "optimization": true, "sourceMap": false, "outputHashing": "all" }, "development": { "optimization": false, "extractLicenses": false, "sourceMap": true } },
+          "defaultConfiguration": "production"
+        },
+        "serve": { "builder": "@angular/build:dev-server", "configurations": { "production": { "buildTarget": "clinica-dental-web:build:production" }, "development": { "buildTarget": "clinica-dental-web:build:development" } }, "defaultConfiguration": "development" }
+      }
+    }
+  },
+  "cli": {
+    "analytics": "933ac137-3c53-40c6-bd7d-8c17be2da6fc"
+  }
+}

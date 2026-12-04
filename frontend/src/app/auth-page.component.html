@@ -14,10 +14,10 @@
   <ng-container *ngIf="signedIn.role === 'PACIENTE'; else adminPanel">
     <div class="patient-layout">
       <nav class="patient-nav" aria-label="Navegación de paciente">
-        <a href="#booking">Agendar una cita</a>
-        <a href="#my-appointments">Mis citas</a>
-        <a href="#clinical-history">Historial clínico</a>
-        <a href="#my-profile">Mis datos</a>
+        <a href="#booking" (click)="scrollToSection($event, 'booking')">Agendar una cita</a>
+        <a href="#my-appointments" (click)="scrollToSection($event, 'my-appointments')">Mis citas</a>
+        <a href="#clinical-history" (click)="scrollToSection($event, 'clinical-history')">Historial clínico</a>
+        <a href="#my-profile" (click)="scrollToSection($event, 'my-profile')">Mis datos</a>
       </nav>
       <div class="patient-content">
         <section class="portal-card" id="booking">
@@ -62,8 +62,17 @@
             <div><b>{{ item.serviceName }}</b><small>{{ formatAppointmentDateTime(item.startsAt) }} · {{ item.dentistName }}</small></div>
             <span class="status-pill" [class.status-muted]="item.status==='CANCELADA'">{{ item.status }}</span>
             <ng-container *ngIf="item.status==='PENDIENTE'||item.status==='CONFIRMADA'">
-              <input #patientNewTime type="datetime-local" class="reschedule-input" aria-label="Nuevo horario de cita">
-              <button class="text-action" type="button" (click)="reschedule(item.id,patientNewTime.value)">Reprogramar</button>
+              <div class="reschedule-controls">
+                <input #patientRescheduleDate type="date" class="reschedule-input" [attr.min]="minRescheduleDate()" aria-label="Nueva fecha de cita" (change)="loadRescheduleSlots(item,patientRescheduleDate.value)">
+                <select #patientRescheduleSlot class="reschedule-input" aria-label="Nuevo horario disponible" [disabled]="rescheduleState(item.id).state!=='ready'||rescheduleState(item.id).slots.length===0">
+                  <option value="">Selecciona una hora</option>
+                  <option *ngFor="let slot of rescheduleState(item.id).slots" [value]="slot">{{ slot }}</option>
+                </select>
+                <button class="text-action" type="button" [disabled]="rescheduleState(item.id).state!=='ready'" (click)="reschedulePatient(item,patientRescheduleDate.value,patientRescheduleSlot.value)">Reprogramar</button>
+              </div>
+              <p class="field-help reschedule-feedback" role="status" *ngIf="rescheduleState(item.id).state==='loading'">Consultando horarios disponibles…</p>
+              <p class="availability-message reschedule-feedback" role="status" *ngIf="rescheduleState(item.id).state==='ready'&&rescheduleState(item.id).slots.length===0">No hay horarios libres que cumplan el plazo de 24 horas. Prueba otra fecha.</p>
+              <p class="field-error reschedule-feedback" role="alert" *ngIf="rescheduleState(item.id).state==='error'">No se pudo consultar la disponibilidad. Intenta de nuevo.</p>
               <button class="text-action" type="button" (click)="cancel(item.id)">Cancelar</button>
             </ng-container>
           </div>
@@ -154,12 +163,13 @@
           <label>Especialidad<input formControlName="specialty"><small class="field-error" *ngIf="controlError(dentistForm, 'specialty') as error">{{ error }}</small></label>
           <label>Experiencia<input formControlName="experience"><small class="field-error" *ngIf="controlError(dentistForm, 'experience') as error">{{ error }}</small></label>
           <label>Horario informativo<input formControlName="schedule"><small class="field-error" *ngIf="controlError(dentistForm, 'schedule') as error">{{ error }}</small></label>
-          <label>Días laborales<select formControlName="workingDays" multiple size="4"><option *ngFor="let day of weekDays" [value]="day.value">{{ day.label }}</option></select><small class="field-help">Usa Ctrl o Cmd para elegir varios días.</small><small class="field-error" *ngIf="controlError(dentistForm, 'workingDays') as error">{{ error }}</small></label>
+          <div class="wide-field working-days-field"><span class="form-field-title">Días laborables</span><div class="working-day-options" role="group" aria-label="Selecciona los días laborales"><button type="button" *ngFor="let day of weekDays" [class.selected]="isWorkingDaySelected(day.value)" [attr.aria-pressed]="isWorkingDaySelected(day.value)" (click)="toggleWorkingDay(day.value)">{{ day.label }}</button></div><small class="field-error" *ngIf="controlError(dentistForm, 'workingDays') as error">{{ error }}</small></div>
           <label>Desde<input type="time" formControlName="startTime"><small class="field-error" *ngIf="controlError(dentistForm, 'startTime') as error">{{ error }}</small></label>
           <label>Hasta<input type="time" formControlName="endTime"><small class="field-error" *ngIf="controlError(dentistForm, 'endTime') as error">{{ error }}</small></label>
+          <div class="wide-field dentist-photo-upload"><label>Foto del odontólogo<input type="file" accept="image/jpeg,image/png" (change)="onDentistPhotoSelected($event)"><small>JPG o PNG, hasta 5 MB. Puedes cargarla al registrar o al editar.</small></label><img *ngIf="dentistPhotoPreview() as preview" [src]="preview" alt="Vista previa de la foto del odontólogo"></div>
           <button class="button button-dark" type="submit">{{ editingDentistId() ? 'Guardar cambios' : 'Agregar odontólogo' }}</button>
         </form>
-          <div class="portal-list" *ngFor="let item of adminDentists()"><div><b>{{ item.fullName }}</b><small>{{ item.specialty }} · {{ dentistWorkingDays(item) }} · {{ formatClockTime(item.startTime) }}–{{ formatClockTime(item.endTime) }}</small></div><button class="text-action" type="button" (click)="editDentist(item)">Editar</button><button class="text-action" type="button" (click)="removeDentist(item.id)">Archivar</button></div>
+          <div class="portal-list dentist-admin-row" *ngFor="let item of adminDentists()"><img class="admin-dentist-photo" *ngIf="item.photoUrl" [src]="item.photoUrl" [alt]="item.fullName"><div><b>{{ item.fullName }}</b><small>{{ item.specialty }} · {{ dentistWorkingDays(item) }} · {{ formatClockTime(item.startTime) }}–{{ formatClockTime(item.endTime) }}</small></div><label class="text-action upload-photo">Subir foto<input type="file" accept="image/jpeg,image/png" (change)="uploadDentistPhoto($event,item.id)"></label><button class="text-action" type="button" (click)="editDentist(item)">Editar</button><button class="text-action" type="button" (click)="removeDentist(item.id)">Archivar</button></div>
       </section>
 
       <section class="portal-card" *ngIf="adminSection()==='availability'">

@@ -1,6 +1,10 @@
 server:
   port: ${SERVER_PORT:8080}
 spring:
+  servlet:
+    multipart:
+      max-file-size: 5MB
+      max-request-size: 6MB
   config:
     import: optional:file:../.env[.properties],optional:file:.env[.properties]
   datasource:
@@ -30,6 +34,7 @@ app:
   cors:
     allowed-origins: ${CORS_ALLOWED_ORIGINS:http://localhost:4200}
   time-zone: ${APP_TIME_ZONE:America/Lima}
+  dentist-photo-directory: ${DENTIST_PHOTO_DIRECTORY:uploads/dentists}
   reminders:
     interval-ms: ${REMINDERS_INTERVAL_MS:3600000}
   mail-from: ${MAIL_FROM:no-reply@clinica.example}

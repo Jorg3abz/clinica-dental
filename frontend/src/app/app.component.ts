@@ -12,13 +12,13 @@ import { ClinicInfo } from './models';
   imports: [CommonModule, RouterOutlet, RouterLink],
   template: `
     <header class="topbar" *ngIf="showPublicChrome()">
-      <a class="brand" routerLink="/" aria-label="Clínica Dental, inicio"><span class="brand-mark">✳</span><span>sonrisa<span class="brand-dot">.</span></span></a>
+      <a class="brand" routerLink="/" aria-label="DepuraDent, inicio"><span class="brand-mark">✳</span><span>DepuraDent<span class="brand-dot">.</span></span></a>
       <nav class="nav-links"><a routerLink="/" fragment="servicios">Servicios</a><a routerLink="/" fragment="equipo">Nuestro equipo</a><a href="#contacto">Contacto</a></nav>
       <div class="nav-actions"><a class="login-link" routerLink="/cuenta">{{ auth.user() ? 'Mi cuenta' : 'Iniciar sesión' }}</a><a class="button button-dark nav-cta" routerLink="/cuenta">{{ auth.user() ? 'Bienvenido' : 'Agenda tu cita' }} <span>↗</span></a></div>
     </header>
     <router-outlet />
     <footer id="contacto" class="footer" *ngIf="showPublicChrome()">
-      <div class="footer-main"><a class="brand" routerLink="/"><span class="brand-mark">✳</span><span>sonrisa<span class="brand-dot">.</span></span></a><p>Odontología cercana para<br>sonreír sea lo más fácil del día.</p></div>
+      <div class="footer-main"><a class="brand" routerLink="/"><span class="brand-mark">✳</span><span>DepuraDent<span class="brand-dot">.</span></span></a><p>Odontología cercana para<br>sonreír sea lo más fácil del día.</p></div>
       <div><span class="footer-label">ENCUÉNTRANOS</span><p>{{ clinic()?.address ?? 'Consulta nuestra ubicación' }}</p></div>
       <div><span class="footer-label">ESCRÍBENOS</span><p>{{ clinic()?.phone ?? '' }}<br>{{ clinic()?.email ?? '' }}</p></div>
       <div><span class="footer-label">HORARIO</span><p>{{ clinic()?.hours ?? '' }}</p></div>

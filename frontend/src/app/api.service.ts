@@ -26,6 +26,7 @@ export class ApiService {
   dentistsAdmin() { return this.http.get<Dentist[]>(`${this.base}/admin/odontologos`); }
   createDentist(body: { fullName: string; specialty: string; experience: string; schedule: string; workingDays: string[]; startTime: string; endTime: string }) { return this.http.post(`${this.base}/admin/odontologos`, body); }
   updateDentist(id: string, body: { fullName: string; specialty: string; experience: string; schedule: string; workingDays: string[]; startTime: string; endTime: string }) { return this.http.put(`${this.base}/admin/odontologos/${id}`, body); }
+  uploadDentistPhoto(id: string, file: File) { const data = new FormData(); data.append("foto", file); return this.http.post<Dentist>("/api/admin/odontologos/" + id + "/foto", data); }
   deleteDentist(id: string) { return this.http.delete<void>(`${this.base}/admin/odontologos/${id}`); }
   blocks() { return this.http.get<AvailabilityBlock[]>(`${this.base}/admin/bloqueos`); }
   createBlock(body: { dentistId: string; startsAt: string; endsAt: string; reason: string }) { return this.http.post<AvailabilityBlock>(`${this.base}/admin/bloqueos`, body); }

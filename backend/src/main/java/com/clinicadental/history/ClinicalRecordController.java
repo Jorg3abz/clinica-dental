@@ -30,7 +30,7 @@ public class ClinicalRecordController {
     @GetMapping("/api/admin/reportes") public ClinicalRecordService.Report report(@RequestParam @DateTimeFormat(iso=DateTimeFormat.ISO.DATE) LocalDate desde,@RequestParam @DateTimeFormat(iso=DateTimeFormat.ISO.DATE) LocalDate hasta){return service.report(desde,hasta);}
     @GetMapping(value="/api/paciente/historial/{id}/receta.pdf",produces="application/pdf")
     public ResponseEntity<byte[]> prescription(Authentication auth,@PathVariable UUID id){var r=service.getOwn(id,auth.getName());
-        byte[] pdf=pdf(List.of("Sonrisa Clinica Dental","RECETA MEDICA","Paciente: "+auth.getName(),"Fecha: "+r.startsAt(),"Odontologo: "+r.dentist(),"Diagnostico: "+r.diagnosis(),"Tratamiento: "+r.treatment(),"Formula: "+(r.prescription()==null?"Sin medicamentos formulados":r.prescription()),"Observaciones: "+(r.observations()==null?"-":r.observations())));
+        byte[] pdf=PrescriptionPdf.create(r);
         return ResponseEntity.ok().header(HttpHeaders.CONTENT_DISPOSITION,"attachment; filename=receta-"+id+".pdf").contentType(MediaType.APPLICATION_PDF).body(pdf);
     }
     private static byte[] pdf(List<String> lines){

@@ -15,7 +15,7 @@ import org.springframework.web.server.ResponseStatusException;
 @Service
 public class ClinicalRecordService {
     public record Request(String diagnosis,String treatment,String observations,String prescription,BigDecimal amount){}
-    public record Response(UUID id,UUID appointmentId,LocalDateTime startsAt,String service,String dentist,String diagnosis,String treatment,String observations,String prescription,BigDecimal amount){static Response from(ClinicalRecord r){var a=r.getAppointment();return new Response(r.getId(),a.getId(),a.getStartsAt(),a.getService().getName(),a.getDentist().getFullName(),r.getDiagnosis(),r.getTreatment(),r.getObservations(),r.getPrescription(),r.getAmount());}}
+    public record Response(UUID id,UUID appointmentId,LocalDateTime startsAt,String patientName,String service,String dentist,String diagnosis,String treatment,String observations,String prescription,BigDecimal amount){static Response from(ClinicalRecord r){var a=r.getAppointment();var p=a.getPatient();return new Response(r.getId(),a.getId(),a.getStartsAt(),p.getFirstName()+" "+p.getLastName(),a.getService().getName(),a.getDentist().getFullName(),r.getDiagnosis(),r.getTreatment(),r.getObservations(),r.getPrescription(),r.getAmount());}}
     public record Report(LocalDate from,LocalDate to,long completed,long cancelled,long pending,BigDecimal income){}
     private final ClinicalRecordRepository records;private final AppointmentRepository appointments;
     public ClinicalRecordService(ClinicalRecordRepository records,AppointmentRepository appointments){this.records=records;this.appointments=appointments;}
